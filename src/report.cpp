@@ -39,11 +39,18 @@ json to_json(const Finding& f) {
 json to_json(const LogScanResult& r) {
     json counts = {{"critical", 0}, {"high", 0}, {"medium", 0}, {"low", 0}, {"info", 0}};
     json findings = json::array();
+    json by_type = json::object();
     for (const auto& f : r.findings) {
         counts[severity_name(f.severity)] = counts[severity_name(f.severity)].get<int>() + 1;
         findings.push_back(to_json(f));
+        by_type[f.type] = by_type.value(f.type, std::size_t{0}) + 1;
     }
-    return {{"lines_total", r.lines_total}, {"lines_parsed", r.lines_parsed},
+    const char* coverage = !r.lines_total ? "empty" : !r.lines_parsed ? "unparsed"
+                           : r.lines_unparsed ? "partial" : "complete";
+    return {{"coverage", coverage}, {"by_type", by_type},
+            {"parsed_percent", r.lines_total ? json(round1(100.0 * static_cast<double>(r.lines_parsed) /
+                                                          static_cast<double>(r.lines_total))) : json(nullptr)},
+            {"lines_total", r.lines_total}, {"lines_parsed", r.lines_parsed},
             {"lines_ignored", r.lines_unparsed}, {"counts", counts}, {"findings", findings}};
 }
 

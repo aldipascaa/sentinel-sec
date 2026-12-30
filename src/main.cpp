@@ -331,8 +331,10 @@ int cmd_logscan(const Args& a) {
         std::cout << env.dump(2) << "\n";
     } else {
         std::cout << summary << " (" << r.lines_unparsed << " lines ignored)\n\n";
-        if (r.findings.empty()) {
-            std::cout << "No anomalies detected.\n";
+        if (!r.lines_parsed) {
+            std::cout << "No usable log entries. Check the input and log format.\n";
+        } else if (r.findings.empty()) {
+            std::cout << "No anomalies detected in parsed entries.\n";
         } else {
             std::vector<std::vector<std::string>> rows;
             for (const auto& f : r.findings) {

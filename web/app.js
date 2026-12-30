@@ -83,17 +83,34 @@ function renderLogs(env) {
   for (const s of SEV) chips.append(el("span", { class: "badge sev-" + s }, s + ": " + d.counts[s]));
   chips.append(el("span", { class: "chip", text: d.lines_parsed + " lines parsed, " + d.lines_ignored + " ignored" }));
   box.append(chips);
-  if (!d.findings.length) { box.append(el("div", { class: "empty", text: "No anomalies detected." })); return box; }
-  for (const s of SEV) {
-    const items = d.findings.filter(f => f.severity === s);
-    if (!items.length) continue;
-    const g = el("section", { class: "group", "aria-label": s + " findings" }, el("h3", {}, badge(s), items.length + (items.length === 1 ? " finding" : " findings")));
-    for (const f of items) g.append(el("div", { class: "finding" },
-      el("span", { class: "chip", text: f.type }),
-      el("div", {}, el("div", { text: f.summary }),
-        el("div", { class: "meta" }, [f.ip && "source " + f.ip, f.line && "line " + f.line, fmtTs(f.timestamp)].filter(Boolean).join(" | ")))));
-    box.append(g);
+  if (d.parsed_percent != null) chips.append(el("span", { class: "chip", text: d.parsed_percent + "% parsed" }));
+  if (d.lines_ignored) box.append(el("p", { text: "Ignored lines were excluded from analysis. Check the log format." }));
+  if (!d.findings.length) {
+    box.append(el("div", { class: "empty", text: d.lines_parsed
+      ? "No anomalies detected in parsed entries." : "No usable log entries. Check the input and log format." }));
+    return box;
   }
+  const filter = el("select", { "aria-label": "Filter findings by type" });
+  filter.append(el("option", { value: "", text: "All finding types" }));
+  for (const [type, count] of Object.entries(d.by_type || {}))
+    filter.append(el("option", { value: type, text: type + " (" + count + ")" }));
+  if (filter.options.length > 1) box.append(filter);
+  const groups = el("div");
+  box.append(groups);
+  filter.onchange = () => {
+    groups.replaceChildren();
+    for (const s of SEV) {
+      const items = d.findings.filter(f => f.severity === s && (!filter.value || filter.value === f.type));
+      if (!items.length) continue;
+      const g = el("section", { class: "group", "aria-label": s + " findings" }, el("h3", {}, badge(s), items.length + (items.length === 1 ? " finding" : " findings")));
+      for (const f of items) g.append(el("div", { class: "finding" },
+        el("span", { class: "chip", text: f.type }),
+        el("div", {}, el("div", { text: f.summary }),
+          el("div", { class: "meta" }, [f.ip && "source " + f.ip, f.line && "line " + f.line, fmtTs(f.timestamp)].filter(Boolean).join(" | ")))));
+      groups.append(g);
+    }
+  };
+  filter.onchange();
   return box;
 }
 

@@ -142,3 +142,17 @@ The server binds to loopback only, validates the `Host` header (DNS-rebinding pr
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Review a log report
+
+Run `sentinel logscan samples/auth.log samples/access.log --year 2026 --json --no-save`
+from the project root. The bundled fixture produces 14 findings across seven types,
+with 451 of 452 lines parsed (99.8%). The regression test checks these totals.
+They describe the fixture only and do not measure detection accuracy.
+
+Check `data.coverage` before interpreting a zero count. Empty input yields
+`empty` and a null percentage. Unsupported input yields `unparsed`. A mix of
+recognized and ignored lines yields `partial`. Only `complete` means every
+line was parsed. Use the dashboard type selector to narrow the list while
+keeping overall severity counts visible. The JSON field `by_type` counts the
+findings included in the report after any CLI severity filter.

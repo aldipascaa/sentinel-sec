@@ -1,4 +1,6 @@
 #include <gtest/gtest.h>
+#include <fstream>
+#include <sstream>
 
 #include "sentinel/report.hpp"
 
@@ -79,4 +81,41 @@ TEST(ScanDiff, SerialisesToJson) {
     EXPECT_EQ(j["opened"], json::array({443}));
     EXPECT_EQ(j["closed"], json::array({80}));
     EXPECT_EQ(j["changed"], true);
+}
+
+TEST(LogCoverage, DistinguishesMissingPartialAndCompleteInput) {
+    LogScanResult r;
+    EXPECT_EQ(to_json(r).at("coverage"), "empty");
+    EXPECT_TRUE(to_json(r).at("parsed_percent").is_null());
+    r.lines_total = r.lines_unparsed = 3;
+    EXPECT_EQ(to_json(r).at("coverage"), "unparsed");
+    r.lines_parsed = 2;
+    r.lines_unparsed = 1;
+    Finding f{};
+    f.type = "sample";
+    r.findings = {f, f};
+    auto report = to_json(r);
+    EXPECT_EQ(report.at("coverage"), "partial");
+    EXPECT_EQ(report.at("parsed_percent"), 66.7);
+    EXPECT_EQ(report.at("by_type").at("sample"), 2);
+    r.lines_parsed = 3;
+    r.lines_unparsed = 0;
+    EXPECT_EQ(to_json(r).at("coverage"), "complete");
+}
+
+TEST(LogCoverage, BundledLogsRetainExpectedCoverageAndFindings) {
+    std::ostringstream input;
+    for (const auto* name : {"auth.log", "access.log"}) {
+        std::ifstream file(std::string(SENTINEL_SOURCE_DIR) + "/samples/" + name);
+        ASSERT_TRUE(file) << name;
+        std::string line;
+        while (std::getline(file, line)) input << line << '\n';
+    }
+    std::istringstream stream(input.str());
+    const auto report = to_json(analyze_log(stream, DetectorConfig{}, 2026));
+    EXPECT_EQ(report.at("lines_total"), 452);
+    EXPECT_EQ(report.at("lines_parsed"), 451);
+    EXPECT_EQ(report.at("coverage"), "partial");
+    EXPECT_EQ(report.at("findings").size(), 14u);
+    EXPECT_EQ(report.at("by_type").size(), 7u);
 }
